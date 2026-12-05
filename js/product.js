@@ -98,8 +98,7 @@ function renderReviewImagePreviews() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-    // product.js ke start mein function add karein:
+// ⭐ TRACK VISITOR FUNCTION (Bahar Nikala Gaya Hai) ⭐
 async function trackVisitor() {
     if (!window.supabaseClient) return;
     let visitorId = localStorage.getItem('pph_visitor_id');
@@ -119,6 +118,10 @@ async function trackVisitor() {
         else await window.supabaseClient.from('website_visitors').insert([{ visitor_id: visitorId, device_type: deviceType, referrer: referrer, country: country, city: city, last_seen: new Date().toISOString() }]);
     } catch (err) { console.warn("Tracking error:", err); }
 }
+
+document.addEventListener('DOMContentLoaded', async () => {
+    trackVisitor(); // <--- Yahan call kiya
+
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     let slug = params.get('slug'); let id = params.get('id');
@@ -126,8 +129,7 @@ async function trackVisitor() {
 
     const container = document.getElementById('productContainer');
     if (!slug && !id) { window.location.href = '/index.html'; return; }
-document.addEventListener('DOMContentLoaded', async () => {
-    trackVisitor();
+
     const product = slug ? await API.getProductBySlug(slug) : await (async () => {
         if (!window.supabaseClient) return null;
         const { data } = await window.supabaseClient.from('products').select('*, affiliate_offers(*)').eq('id', id).single();
