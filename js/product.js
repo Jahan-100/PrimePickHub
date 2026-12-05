@@ -99,6 +99,26 @@ function renderReviewImagePreviews() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // product.js ke start mein function add karein:
+async function trackVisitor() {
+    if (!window.supabaseClient) return;
+    let visitorId = localStorage.getItem('pph_visitor_id');
+    if (!visitorId) {
+        visitorId = 'v-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
+        localStorage.setItem('pph_visitor_id', visitorId);
+    }
+    let deviceType = 'Desktop';
+    if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) deviceType = 'Mobile';
+    let referrer = document.referrer || 'Direct';
+    if (referrer.includes(window.location.hostname)) referrer = 'Direct';
+    let country = 'Unknown', city = 'Unknown';
+    try { const geoRes = await fetch('/api/geo'); if (geoRes.ok) { const geoData = await geoRes.json(); country = geoData.country || 'Unknown'; city = geoData.city || 'Unknown'; } } catch (e) {}
+    try {
+        const { data: existing } = await window.supabaseClient.from('website_visitors').select('id').eq('visitor_id', visitorId).maybeSingle();
+        if (existing) await window.supabaseClient.from('website_visitors').update({ last_seen: new Date().toISOString(), device_type: deviceType, referrer: referrer, country: country, city: city }).eq('visitor_id', visitorId);
+        else await window.supabaseClient.from('website_visitors').insert([{ visitor_id: visitorId, device_type: deviceType, referrer: referrer, country: country, city: city, last_seen: new Date().toISOString() }]);
+    } catch (err) { console.warn("Tracking error:", err); }
+}
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     let slug = params.get('slug'); let id = params.get('id');
@@ -106,7 +126,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const container = document.getElementById('productContainer');
     if (!slug && !id) { window.location.href = '/index.html'; return; }
-
+document.addEventListener('DOMContentLoaded', async () => {
+    trackVisitor();
     const product = slug ? await API.getProductBySlug(slug) : await (async () => {
         if (!window.supabaseClient) return null;
         const { data } = await window.supabaseClient.from('products').select('*, affiliate_offers(*)').eq('id', id).single();
