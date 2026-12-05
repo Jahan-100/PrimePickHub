@@ -1,5 +1,5 @@
 /**
- * PrimePickHub Homepage Renderer — v90 (Proxy Removed, Fast Load)
+ * PrimePickHub Homepage Renderer — v91 (Visitor Tracking Added)
  */
 
 if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
@@ -15,6 +15,41 @@ document.addEventListener('click', (e) => {
 
 function safeColor(v, fb) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : fb; }
 window.handleImageLoad = function(img) { if (img.decode) { img.decode().then(() => { img.style.opacity = 1; }).catch(() => { img.style.opacity = 1; }); } else { img.style.opacity = 1; } };
+
+// ⭐ VISITOR TRACKING FUNCTION ⭐
+async function trackVisitor() {
+    if (!window.supabaseClient) return;
+    let visitorId = localStorage.getItem('pph_visitor_id');
+    if (!visitorId) {
+        visitorId = 'v-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
+        localStorage.setItem('pph_visitor_id', visitorId);
+    }
+    
+    let deviceType = 'Desktop';
+    if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) deviceType = 'Mobile';
+
+    let referrer = document.referrer || 'Direct';
+    if (referrer.includes(window.location.hostname)) referrer = 'Direct';
+    
+    let country = 'Unknown', city = 'Unknown';
+    try {
+        const geoRes = await fetch('/api/geo');
+        if (geoRes.ok) {
+            const geoData = await geoRes.json();
+            country = geoData.country || 'Unknown';
+            city = geoData.city || 'Unknown';
+        }
+    } catch (e) {}
+
+    try {
+        const { data: existing } = await window.supabaseClient.from('website_visitors').select('id').eq('visitor_id', visitorId).maybeSingle();
+        if (existing) {
+            await window.supabaseClient.from('website_visitors').update({ last_seen: new Date().toISOString(), device_type: deviceType, referrer: referrer, country: country, city: city }).eq('visitor_id', visitorId);
+        } else {
+            await window.supabaseClient.from('website_visitors').insert([{ visitor_id: visitorId, device_type: deviceType, referrer: referrer, country: country, city: city, last_seen: new Date().toISOString() }]);
+        }
+    } catch (err) { console.warn("Visitor tracking failed:", err); }
+}
 
 function hideSplash() {
     const splash = document.getElementById('splash-screen');
@@ -298,7 +333,6 @@ function renderProductCard(product, isPriority = false) {
     const hasLink = productUrl !== '#';
     const disabledAttr = hasLink ? '' : 'aria-disabled="true" tabindex="-1" style="pointer-events:none;opacity:0.6;"';
     
-    // Directly use the image URL
     const imageSrc = isValidURL(product.image_url) ? escapeHTML(product.image_url) : 'assets/icon-192.png?v=4';
     
     const imgPriority = isPriority ? 'fetchpriority="high"' : '';
@@ -701,6 +735,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const splash = document.getElementById('splash-screen');
     if (splash) setTimeout(() => hideSplash(), 400);
     else document.body.classList.remove('app-loading');
+
+    // Visitor Tracking Start
+    trackVisitor();
 
     await Promise.allSettled([
         renderDynamicCategories(),
